@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>🎭 El Impostor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body{font-family:Arial;background:#020617;color:#fff;margin:0;padding:20px}
+.container{max-width:480px;margin:auto}
+button,input{padding:10px}
+.card{background:#0f172a;padding:15px;border-radius:12px;margin-bottom:15px}
+.player{display:flex;align-items:center;gap:8px;margin-top:8px}
+.player input{flex:1}
+.hidden{display:none}
+.vote{display:flex;justify-content:space-between;background:#1e293b;padding:10px;border-radius:8px;margin-top:8px;cursor:pointer}
+.selected{background:#334155}
+.timer{font-size:2rem;text-align:center;margin:15px 0}
+</style>
+</head>
+
+<body>
+<div class="container">
+<h2>🎭 El Impostor</h2>
+
+<!-- JUGADORES -->
+<div class="card">
+<h3>Jugadores</h3>
+<input id="playerName" placeholder="Nombre">
+<button onclick="addPlayer()">Agregar</button>
+<div id="players"></div>
+</div>
+
+<!-- CATEGORÍAS -->
+<div class="card">
+<h3>Categorías (elige varias)</h3>
+<div id="categories"></div>
+</div>
+
+<button onclick="startGame()">Iniciar partida</button>
+
+<!-- JUEGO -->
+<div id="game" class="hidden card">
+<h3 id="turn"></h3>
+<div id="word"></div>
+<button onclick="nextPlayer()">Siguiente</button>
+</div>
+
+<!-- TIMER -->
+<div id="timerScreen" class="hidden card">
+<div class="timer" id="timer">4:00</div>
+</div>
+
+<!-- VOTACIÓN -->
+<div id="voteScreen" class="hidden card">
+<h3>Votación</h3>
+<div id="votes"></div>
+<button onclick="finishVote()">Finalizar</button>
+</div>
+
+<!-- RESULTADO -->
+<div id="result" class="hidden card"></div>
+
+</div>
+
+<script>
+let players=[],pid=1,turnIndex=0,impostorId,wordData,selectedCats=[]
+let votes={},time=240,timerInterval
+
+const categories={
+"Anime General":{
+hint:"Anime muy conocido",
+words:["Naruto","One Piece","Attack on Titan","Death Note","Bleach","Demon Slayer"]
+},
+"Hunter x Hunter":{
+hint:"Personaje de HxH",
+words:["Gon","Killua","Kurapika","Hisoka","Meruem","Netero"]
+},
+"Jujutsu Kaisen":{
+hint:"Hechicero o maldición",
+words:["Gojo","Sukuna","Itadori","Megumi","Nobara","Toji"]
+},
+"Dragon Ball":{
+hint:"Guerrero del universo DB",
+words:["Goku","Vegeta","Freezer","Gohan","Piccolo","Broly"]
+},
+"Dandadan":{
+hint:"Personaje paranormal",
+words:["Momo","Okarun","Turbo Granny","Aira","Seiko"]
+}
+}
+
+function renderCategories(){
+const c=document.getElementById("categories")
+for(let k in categories){
+const d=document.createElement("div")
+d.innerHTML=`<input type="checkbox" value="${k}"> ${k}`
+c.appendChild(d)
+}}
+renderCategories()
+
+function addPlayer(){
+const name=document.getElementById("playerName").value.trim()
+if(!name)return
+players.push({id:pid++,name})
+renderPlayers()
+document.getElementById("playerName").value=""
+}
+
+function renderPlayers(){
+const c=document.getElementById("players")
+c.innerHTML=""
+players.forEach((p,i)=>{
+c.innerHTML+=`
+<div class="player">
+<span>${i+1}</span>
+<input value="${p.name}" onchange="p.name=this.value">
+<button onclick="players=players.filter(x=>x.id!==${p.id});renderPlayers()">🗑</button>
+</div>`
+})
+}
+
+function startGame(){
+if(players.length<3)return alert("Mínimo 3 jugadores")
+selectedCats=[...document.querySelectorAll("input[type=checkbox]:checked")].map(c=>c.value)
+if(!selectedCats.length)return alert("Selecciona categorías")
+
+const cat=selectedCats[Math.floor(Math.random()*selectedCats.length)]
+const word=categories[cat].words[Math.floor(Math.random()*categories[cat].words.length)]
+wordData={cat,word,hint:categories[cat].hint}
+
+impostorId=players[Math.floor(Math.random()*players.length)].id
+turnIndex=0
+document.getElementById("game").classList.remove("hidden")
+showTurn()
+}
+
+function showTurn(){
+const p=players[turnIndex]
+document.getElementById("turn").textContent=p.name
+if(p.id===impostorId){
+document.getElementById("word").innerHTML=`❌ Eres el IMPOSTOR<br>Pista: ${wordData.hint}`
+}else{
+document.getElementById("word").innerHTML=`✅ Palabra: <b>${wordData.word}</b>`
+}
+}
+
+function nextPlayer(){
+turnIndex++
+if(turnIndex>=players.length){
+startTimer()
+}else showTurn()
+}
+
+function startTimer(){
+document.getElementById("game").classList.add("hidden")
+document.getElementById("timerScreen").classList.remove("hidden")
+timerInterval=setInterval(()=>{
+time--
+document.getElementById("timer").textContent=`${Math.floor(time/60)}:${(time%60).toString().padStart(2,"0")}`
+if(time<=0){clearInterval(timerInterval);startVote()}
+},1000)
+}
+
+function startVote(){
+document.getElementById("timerScreen").classList.add("hidden")
+document.getElementById("voteScreen").classList.remove("hidden")
+votes={}
+renderVotes()
+}
+
+function renderVotes(){
+const v=document.getElementById("votes")
+v.innerHTML=""
+players.forEach(p=>{
+v.innerHTML+=`<div class="vote" onclick="vote(${p.id})">${p.name} (${votes[p.id]||0})</div>`
+})
+}
+
+function vote(id){
+votes[id]=(votes[id]||0)+1
+renderVotes()
+}
+
+function finishVote(){
+const max=Math.max(...Object.values(votes))
+const accused=Object.keys(votes).find(id=>votes[id]==max)
+document.getElementById("voteScreen").classList.add("hidden")
+document.getElementById("result").classList.remove("hidden")
+document.getElementById("result").innerHTML=
+(accused==impostorId)
+?"🎉 Ganaron los jugadores<br>El impostor fue descubierto"
+:`💀 Ganó el impostor<br>La palabra era: ${wordData.word}`
+}
+</script>
+</body>
+</html>
